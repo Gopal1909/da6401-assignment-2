@@ -30,9 +30,9 @@ class MultiTaskPerceptionModel(nn.Module):
             else:
                 print(f"{path} already exists")
 
-        download_if_needed("1RJi9B8JRw7NRHNnF6HKAAr-v_0TqvZM6", classifier_path)
-        download_if_needed("1m3hCVtLOYEGCz4VdFKT5IDmyGIujTDMX", localizer_path)
-        download_if_needed("1zKktMSec_mhSkoSSXOaoSVsK3F6dPCkT", unet_path)
+        download_if_needed("1whZVNxes57RsI1rDKqlKUvPlx3TE0r-4", classifier_path) #https://drive.google.com/file/d/1whZVNxes57RsI1rDKqlKUvPlx3TE0r-4/view?usp=sharing
+        download_if_needed("1C1cpBEeVeaSDfX191ux9oZgooffCCTyx", localizer_path) #https://drive.google.com/file/d/1C1cpBEeVeaSDfX191ux9oZgooffCCTyx/view?usp=drive_link
+        download_if_needed("1rslb7n4kaUpA48cCxA8nRR4Ud5wMOF6F", unet_path) #https://drive.google.com/file/d/1rslb7n4kaUpA48cCxA8nRR4Ud5wMOF6F/view?usp=drive_link
 
         # ------------------------
         # Shared Encoder
@@ -182,7 +182,14 @@ class MultiTaskPerceptionModel(nn.Module):
         # only matching keys (up1-5, dec1-4, final_conv, encoder) get loaded.
         try:
             ckpt = self._load_ckpt(seg_path)
-            missing, unexpected = self.load_state_dict(ckpt, strict=False)
+            
+            # Exclude encoder keys — we already loaded the best encoder from classifier.pth
+            seg_only = {
+                k: v for k, v in ckpt.items()
+                if not k.startswith("encoder.")
+            }
+            
+            missing, unexpected = self.load_state_dict(seg_only, strict=False)
             print(f"✅ Segmentation loaded | missing={len(missing)}, unexpected={len(unexpected)}")
         except Exception as e:
             print(f"⚠️ Segmentation load failed: {e}")

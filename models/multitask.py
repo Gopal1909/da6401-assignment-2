@@ -5,6 +5,7 @@ import torch.nn as nn
 from .vgg11 import VGG11Encoder
 from .layers import CustomDropout
 
+
 class MultiTaskPerceptionModel(nn.Module):
     def __init__(
         self,
@@ -84,7 +85,7 @@ class MultiTaskPerceptionModel(nn.Module):
         self.final_conv = nn.Conv2d(64, seg_classes, 1)
 
         # ------------------------
-        # Load weights CORRECTLY
+        # Load weights
         # ------------------------
         self._load_weights(classifier_path, localizer_path, unet_path)
 
@@ -105,23 +106,86 @@ class MultiTaskPerceptionModel(nn.Module):
         return ckpt
 
     def _load_weights(self, cls_path, loc_path, seg_path):
+        # ---- Classifier ----
+        # classifier.pth was saved from VGG11Classifier which has:
+        #   encoder.*      -> shared encoder weights
+        #   classifier.*   -> classification head weights
+        #   flatten.*      -> (ignored)
         try:
-            self.classifier.load_state_dict(self._load_ckpt(cls_path), strict=False)
-            print("✅ Classifier loaded")
-        except:
-            print("⚠️ Classifier load failed")
+            ckpt = self._load_ckpt(cls_path)
 
-        try:
-            self.localizer.load_state_dict(self._load_ckpt(loc_path), strict=False)
-            print("✅ Localizer loaded")
-        except:
-            print("⚠️ Localizer load failed")
+            # Extract encoder weights from classifier checkpoint
+            encoder_state = {
+                k[len("encoder."):]: v
+                for k, v in ckpt.items()
+                if k.startswith("encoder.")
+            }
+            if encoder_state:
+                missing, unexpected = self.encoder.load_state_dict(encoder_state, strict=False)
+                print(f"✅ Encoder loaded from classifier.pth | missing={len(missing)}, unexpected={len(unexpected)}")
+            else:
+                print("⚠️ No encoder.* keys found in classifier.pth")
 
+            # Extract classifier head weights.
+            # VGG11Classifier saves Linear layers as classifier.0, classifier.3, classifier.6
+            # But self.classifier here has Flatten at index 0, so Linears are at 1, 4, 7.
+            # We remap: saved index -> saved index + 1
+            cls_head_state = {}
+            for k, v in ckpt.items():
+                if not k.startswith("classifier."):
+                    continue
+                # k looks like "classifier.0.weight", "classifier.3.bias", etc.
+                rest = k[len("classifier."):]          # e.g. "0.weight"
+                parts = rest.split(".", 1)             # ["0", "weight"]
+                old_idx = int(parts[0])
+                new_idx = old_idx + 1                  # shift by 1 to account for Flatten
+                new_key = f"{new_idx}.{parts[1]}"
+                cls_head_state[new_key] = v
+
+            if cls_head_state:
+                missing, unexpected = self.classifier.load_state_dict(cls_head_state, strict=False)
+                print(f"✅ Classifier head loaded | missing={len(missing)}, unexpected={len(unexpected)}")
+            else:
+                missing, unexpected = self.classifier.load_state_dict(ckpt, strict=False)
+                print(f"✅ Classifier head loaded (direct) | missing={len(missing)}, unexpected={len(unexpected)}")
+
+        except Exception as e:
+            print(f"⚠️ Classifier load failed: {e}")
+
+        # ---- Localizer ----
+        # localizer.pth was saved from VGG11Localizer which has:
+        #   encoder.*    -> encoder weights
+        #   regressor.*  -> localization head weights
         try:
-            self.load_state_dict(self._load_ckpt(seg_path), strict=False)
-            print("✅ Segmentation loaded")
-        except:
-            print("⚠️ Segmentation load failed")
+            ckpt = self._load_ckpt(loc_path)
+
+            # Extract localizer head weights (saved as "regressor.*" in VGG11Localizer)
+            loc_head_state = {
+                k[len("regressor."):]: v
+                for k, v in ckpt.items()
+                if k.startswith("regressor.")
+            }
+            if loc_head_state:
+                missing, unexpected = self.localizer.load_state_dict(loc_head_state, strict=False)
+                print(f"✅ Localizer head loaded | missing={len(missing)}, unexpected={len(unexpected)}")
+            else:
+                # Fallback: direct load
+                missing, unexpected = self.localizer.load_state_dict(ckpt, strict=False)
+                print(f"✅ Localizer head loaded (direct) | missing={len(missing)}, unexpected={len(unexpected)}")
+
+        except Exception as e:
+            print(f"⚠️ Localizer load failed: {e}")
+
+        # ---- Segmentation ----
+        # unet.pth was saved from VGG11UNet which has the full model state.
+        # We load it into self (MultiTaskPerceptionModel) with strict=False so
+        # only matching keys (up1-5, dec1-4, final_conv, encoder) get loaded.
+        try:
+            ckpt = self._load_ckpt(seg_path)
+            missing, unexpected = self.load_state_dict(ckpt, strict=False)
+            print(f"✅ Segmentation loaded | missing={len(missing)}, unexpected={len(unexpected)}")
+        except Exception as e:
+            print(f"⚠️ Segmentation load failed: {e}")
 
     def forward(self, x):
         bottleneck, feats = self.encoder(x, return_features=True)
@@ -129,10 +193,10 @@ class MultiTaskPerceptionModel(nn.Module):
         # Classification
         cls_out = self.classifier(bottleneck)
 
-        # Localization (pixel space)
+        # Localization — model outputs normalized [0,1], scale to pixel space
         loc_out = self.localizer(bottleneck) * 224
 
-        # Segmentation
+        # Segmentation (U-Net decoder with skip connections)
         s = self.up1(bottleneck)
         s = self.up2(s)
         s = torch.cat([s, feats["block4"]], dim=1)
@@ -157,4 +221,3 @@ class MultiTaskPerceptionModel(nn.Module):
             "localization": loc_out,
             "segmentation": seg_out,
         }
-

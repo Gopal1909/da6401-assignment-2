@@ -32,12 +32,13 @@ class MultiTaskPerceptionModel(nn.Module):
 
         download_if_needed("1whZVNxes57RsI1rDKqlKUvPlx3TE0r-4", classifier_path) #https://drive.google.com/file/d/1whZVNxes57RsI1rDKqlKUvPlx3TE0r-4/view?usp=sharing
         download_if_needed("1C1cpBEeVeaSDfX191ux9oZgooffCCTyx", localizer_path) #https://drive.google.com/file/d/1C1cpBEeVeaSDfX191ux9oZgooffCCTyx/view?usp=drive_link
-        download_if_needed("1rslb7n4kaUpA48cCxA8nRR4Ud5wMOF6F", unet_path) #https://drive.google.com/file/d/1rslb7n4kaUpA48cCxA8nRR4Ud5wMOF6F/view?usp=drive_link
+        download_if_needed("1P26RcLekzNN1ceOe4WwsAm-ZY8kDIduM", unet_path) #https://drive.google.com/file/d/1P26RcLekzNN1ceOe4WwsAm-ZY8kDIduM/view?usp=sharing
 
         # ------------------------
         # Shared Encoder
         # ------------------------
         self.encoder = VGG11Encoder(in_channels=in_channels)
+        self.loc_encoder = VGG11Encoder(in_channels=in_channels) # dedicated for localization
 
         # ------------------------
         # Classification Head
@@ -153,13 +154,21 @@ class MultiTaskPerceptionModel(nn.Module):
             print(f"⚠️ Classifier load failed: {e}")
 
         # ---- Localizer ----
-        # localizer.pth was saved from VGG11Localizer which has:
-        #   encoder.*    -> encoder weights
-        #   regressor.*  -> localization head weights
+        # localizer.pth has: encoder.* and regressor.*
+        # Load encoder into dedicated loc_encoder, regressor into self.localizer
         try:
             ckpt = self._load_ckpt(loc_path)
 
-            # Extract localizer head weights (saved as "regressor.*" in VGG11Localizer)
+            # Load localizer's own encoder into dedicated loc_encoder
+            loc_enc_state = {
+                k[len("encoder."):]: v
+                for k, v in ckpt.items()
+                if k.startswith("encoder.")
+            }
+            if loc_enc_state:
+                missing, unexpected = self.loc_encoder.load_state_dict(loc_enc_state, strict=False)
+                print(f"✅ Localizer encoder loaded | missing={len(missing)}, unexpected={len(unexpected)}")
+            # Load localizer head (regressor.* -> self.localizer, no index shift needed)
             loc_head_state = {
                 k[len("regressor."):]: v
                 for k, v in ckpt.items()
@@ -168,10 +177,6 @@ class MultiTaskPerceptionModel(nn.Module):
             if loc_head_state:
                 missing, unexpected = self.localizer.load_state_dict(loc_head_state, strict=False)
                 print(f"✅ Localizer head loaded | missing={len(missing)}, unexpected={len(unexpected)}")
-            else:
-                # Fallback: direct load
-                missing, unexpected = self.localizer.load_state_dict(ckpt, strict=False)
-                print(f"✅ Localizer head loaded (direct) | missing={len(missing)}, unexpected={len(unexpected)}")
 
         except Exception as e:
             print(f"⚠️ Localizer load failed: {e}")
@@ -196,12 +201,13 @@ class MultiTaskPerceptionModel(nn.Module):
 
     def forward(self, x):
         bottleneck, feats = self.encoder(x, return_features=True)
+        loc_bottleneck = self.loc_encoder(x)
 
         # Classification
         cls_out = self.classifier(bottleneck)
 
         # Localization — model outputs normalized [0,1], scale to pixel space
-        loc_out = self.localizer(bottleneck) * 224
+        loc_out = self.localizer(loc_bottleneck) * 224
 
         # Segmentation (U-Net decoder with skip connections)
         s = self.up1(bottleneck)

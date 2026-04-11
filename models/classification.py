@@ -10,7 +10,7 @@ from models.layers import CustomDropout
 class VGG11Classifier(nn.Module):
     """Full classifier = VGG11Encoder + ClassificationHead."""
 
-    def __init__(self, num_classes: int = 37, in_channels: int = 3, dropout_p: float = 0.5):
+    def __init__(self, num_classes: int = 37, in_channels: int = 3, dropout_p: float = 0.5, use_bn: bool = True):
         """
         Initialize the VGG11Classifier model.
         Args:
@@ -21,7 +21,7 @@ class VGG11Classifier(nn.Module):
         super().__init__()
 
         # Encoder
-        self.encoder = VGG11Encoder(in_channels=in_channels)
+        self.encoder = VGG11Encoder(in_channels=in_channels, use_bn=use_bn)
 
         # Flatten
         self.flatten = nn.Flatten()

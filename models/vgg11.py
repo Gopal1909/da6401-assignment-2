@@ -8,20 +8,12 @@ import torch.nn as nn
 
 
 class VGG11Encoder(nn.Module):
-    """VGG11-style encoder with optional intermediate feature returns.
-    """
-    
-    def _conv_block(self, in_c, out_c):
-        return nn.Sequential(
-            nn.Conv2d(in_c, out_c, kernel_size=3, padding=1),
-            nn.BatchNorm2d(out_c),
-            nn.ReLU(inplace=True)
-        )
+    """VGG11-style encoder with optional intermediate feature returns."""
 
-    def __init__(self, in_channels: int = 3):
-        """Initialize the VGG11Encoder model."""
+    def __init__(self, in_channels: int = 3, use_bn=True):
         super().__init__()
-        
+        self.use_bn = use_bn
+
         self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
 
         # Block 1
@@ -48,20 +40,20 @@ class VGG11Encoder(nn.Module):
             self._conv_block(512, 512)
         )
 
+    def _conv_block(self, in_c, out_c):
+        layers = [nn.Conv2d(in_c, out_c, 3, padding=1)]
+
+        if self.use_bn:
+            layers.append(nn.BatchNorm2d(out_c))
+
+        layers.append(nn.ReLU(inplace=True))
+
+        return nn.Sequential(*layers)
+
     def forward(
         self, x: torch.Tensor, return_features: bool = False
     ) -> Union[torch.Tensor, Tuple[torch.Tensor, Dict[str, torch.Tensor]]]:
-        """Forward pass.
 
-        Args:
-            x: input image tensor [B, 3, H, W].
-            return_features: if True, also return skip maps for U-Net decoder.
-
-        Returns:
-            - if return_features=False: bottleneck feature tensor.
-            - if return_features=True: (bottleneck, feature_dict).
-        """
-        # TODO: Implement forward pass.
         features = {}
 
         # Block 1
@@ -84,11 +76,12 @@ class VGG11Encoder(nn.Module):
         features["block4"] = x
         x = self.pool(x)
 
-        # Block 5
+        # Block 5 (IMPORTANT FIX)
         x = self.block5(x)
+        features["block5"] = x   # ✅ ADDED (for Q2.4 visualization)
         x = self.pool(x)
 
-        # x is bottleneck: [B, 512, 7, 7]
+        # Final output: [B, 512, 7, 7]
 
         if return_features:
             return x, features

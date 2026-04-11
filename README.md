@@ -76,7 +76,7 @@ Shared Encoder (VGG11)
 👉 **Public WandB Project Link:**
 
 ```
-PASTE YOUR WANDB LINK HERE
+https://wandb.ai/ce23b124-indian-institute-of-technology-madras/da6401-assignment2/reports/Assignment-2-DA6401-CE23B124--VmlldzoxNjQ3MDczMA?accessToken=e60wkivprq5ydsijvg49m9ftthr629loikos1fza8vuipt41nfng45tegjtik3e0
 ```
 
 ---
@@ -86,7 +86,7 @@ PASTE YOUR WANDB LINK HERE
 👉 **Project Repository:**
 
 ```
-PASTE YOUR GITHUB REPO LINK HERE
+https://github.com/Gopal1909/da6401-assignment-2
 ```
 
 ---

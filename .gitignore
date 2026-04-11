@@ -1,47 +1,39 @@
-# =========================
 # Python
-# =========================
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 
-# =========================
 # Virtual environments
-# =========================
 env/
 venv/
 .venv/
 
-# =========================
-# Dataset (DO NOT PUSH)
-# =========================
+# Dataset
 oxford-iiit-pet/
 
-# =========================
-# Model checkpoints (CRITICAL)
-# =========================
+# Model checkpoints
 *.pth
 
-# =========================
 # WandB logs
-# =========================
 wandb/
 
-# =========================
 # IDE / Editor
-# =========================
 .vscode/
 .idea/
 
-# =========================
 # OS files
-# =========================
 .DS_Store
 Thumbs.db
 
-# =========================
 # Temporary test files
-# =========================
 train_*.py
 testing.py
+
+dog1.png
+dog2.png
+dog3.png
+
+# wandb report files
+detect_eval.py
+seg_eval.py

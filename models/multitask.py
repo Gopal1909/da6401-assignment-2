@@ -24,7 +24,7 @@ class MultiTaskPerceptionModel(nn.Module):
 
         import gdown
         gdown.download(id="1RJi9B8JRw7NRHNnF6HKAAr-v_0TqvZM6", output=classifier_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/1RJi9B8JRw7NRHNnF6HKAAr-v_0TqvZM6/view?usp=sharing
-        gdown.download(id="103--HkAiA1PYEJgCxfW1iyYoGHaYlMDI", output=localizer_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/103--HkAiA1PYEJgCxfW1iyYoGHaYlMDI/view?usp=sharing
+        gdown.download(id="1m3hCVtLOYEGCz4VdFKT5IDmyGIujTDMX", output=localizer_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/1m3hCVtLOYEGCz4VdFKT5IDmyGIujTDMX/view?usp=sharing
         gdown.download(id="1zKktMSec_mhSkoSSXOaoSVsK3F6dPCkT", output=unet_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/1zKktMSec_mhSkoSSXOaoSVsK3F6dPCkT/view?usp=drive_link
 
         # ------------------------

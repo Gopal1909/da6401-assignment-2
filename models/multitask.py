@@ -1,31 +1,37 @@
-"""Unified multi-task model
-"""
-
+import os
 import torch
 import torch.nn as nn
 
 from .vgg11 import VGG11Encoder
 from .layers import CustomDropout
 
-
 class MultiTaskPerceptionModel(nn.Module):
-    """Shared-backbone multi-task model."""
-
     def __init__(
         self,
-        num_breeds: int = 37,
-        seg_classes: int = 3,
-        in_channels: int = 3,
-        classifier_path: str = "classifier.pth",
-        localizer_path: str = "localizer.pth",
-        unet_path: str = "unet.pth"
+        num_breeds=37,
+        seg_classes=3,
+        in_channels=3,
+        classifier_path="classifier.pth",
+        localizer_path="localizer.pth",
+        unet_path="unet.pth"
     ):
         super().__init__()
 
+        # ------------------------
+        # Download only if needed
+        # ------------------------
         import gdown
-        gdown.download(id="1RJi9B8JRw7NRHNnF6HKAAr-v_0TqvZM6", output=classifier_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/1RJi9B8JRw7NRHNnF6HKAAr-v_0TqvZM6/view?usp=sharing
-        gdown.download(id="1m3hCVtLOYEGCz4VdFKT5IDmyGIujTDMX", output=localizer_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/1m3hCVtLOYEGCz4VdFKT5IDmyGIujTDMX/view?usp=sharing
-        gdown.download(id="1zKktMSec_mhSkoSSXOaoSVsK3F6dPCkT", output=unet_path, quiet=False, fuzzy=True) #https://drive.google.com/file/d/1zKktMSec_mhSkoSSXOaoSVsK3F6dPCkT/view?usp=drive_link
+
+        def download_if_needed(file_id, path):
+            if not os.path.exists(path):
+                print(f"Downloading {path}...")
+                gdown.download(id=file_id, output=path, quiet=False)
+            else:
+                print(f"{path} already exists")
+
+        download_if_needed("1RJi9B8JRw7NRHNnF6HKAAr-v_0TqvZM6", classifier_path)
+        download_if_needed("1m3hCVtLOYEGCz4VdFKT5IDmyGIujTDMX", localizer_path)
+        download_if_needed("1zKktMSec_mhSkoSSXOaoSVsK3F6dPCkT", unet_path)
 
         # ------------------------
         # Shared Encoder
@@ -75,10 +81,10 @@ class MultiTaskPerceptionModel(nn.Module):
         self.dec2 = self._conv_block(128 + 128, 128)
         self.dec1 = self._conv_block(64 + 64, 64)
 
-        self.final_conv = nn.Conv2d(64, seg_classes, kernel_size=1)
+        self.final_conv = nn.Conv2d(64, seg_classes, 1)
 
         # ------------------------
-        # Load weights
+        # Load weights CORRECTLY
         # ------------------------
         self._load_weights(classifier_path, localizer_path, unet_path)
 
@@ -92,42 +98,39 @@ class MultiTaskPerceptionModel(nn.Module):
             nn.ReLU(inplace=True),
         )
 
+    def _load_ckpt(self, path):
+        ckpt = torch.load(path, map_location="cpu")
+        if isinstance(ckpt, dict) and "state_dict" in ckpt:
+            return ckpt["state_dict"]
+        return ckpt
+
     def _load_weights(self, cls_path, loc_path, seg_path):
-
-        def load_ckpt(path):
-            ckpt = torch.load(path, map_location="cpu")
-            if isinstance(ckpt, dict) and "state_dict" in ckpt:
-                return ckpt["state_dict"]
-            return ckpt
+        try:
+            self.classifier.load_state_dict(self._load_ckpt(cls_path), strict=False)
+            print("✅ Classifier loaded")
+        except:
+            print("⚠️ Classifier load failed")
 
         try:
-            cls_weights = load_ckpt(cls_path)
-            self.load_state_dict(cls_weights, strict=False)
+            self.localizer.load_state_dict(self._load_ckpt(loc_path), strict=False)
+            print("✅ Localizer loaded")
         except:
-            print("Classifier weights not fully loaded (ok)")
+            print("⚠️ Localizer load failed")
 
         try:
-            loc_weights = load_ckpt(loc_path)
-            self.load_state_dict(loc_weights, strict=False)
+            self.load_state_dict(self._load_ckpt(seg_path), strict=False)
+            print("✅ Segmentation loaded")
         except:
-            print("Localizer weights not fully loaded (ok)")
+            print("⚠️ Segmentation load failed")
 
-        try:
-            seg_weights = load_ckpt(seg_path)
-            self.load_state_dict(seg_weights, strict=False)
-        except:
-            print("Segmentation weights not fully loaded (ok)")
-
-    def forward(self, x: torch.Tensor):
+    def forward(self, x):
         bottleneck, feats = self.encoder(x, return_features=True)
 
         # Classification
         cls_out = self.classifier(bottleneck)
 
-        # Localization
-        loc_out = self.localizer(bottleneck)
-        # Convert normalized → pixel space
-        loc_out = loc_out * 224
+        # Localization (pixel space)
+        loc_out = self.localizer(bottleneck) * 224
 
         # Segmentation
         s = self.up1(bottleneck)
@@ -154,3 +157,4 @@ class MultiTaskPerceptionModel(nn.Module):
             "localization": loc_out,
             "segmentation": seg_out,
         }
+

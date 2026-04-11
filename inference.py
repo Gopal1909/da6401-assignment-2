@@ -72,7 +72,7 @@ def visualize(image, bbox, seg):
 
 
 def main():
-    wandb.init(project="da6401-assignment2", name="final_pipeline")
+    wandb.init(project="da6401-assignment2", name="final_pipeline_new1")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -88,11 +88,8 @@ def main():
     table = wandb.Table(columns=["Image", "Output"])
 
     for path in image_paths:
-        input_tensor = load_image(path)
-
-        # If tuple, extract first element
-        if isinstance(input_tensor, tuple):
-            input_tensor = input_tensor[0]
+        input_tensor, original_image = load_image(path)
+        input_tensor = input_tensor.to(device)
 
         input_tensor = input_tensor.to(device)
 
@@ -102,9 +99,10 @@ def main():
         bbox = outputs["localization"][0].cpu().numpy()
         seg = outputs["segmentation"]
 
-        fig = visualize(input_tensor[0], bbox, seg)
+        img_tensor = input_tensor[0].cpu()
+        fig = visualize(img_tensor, bbox, seg)
 
-        table.add_data(path, wandb.Image(fig))
+        table.add_data(wandb.Image(path), wandb.Image(fig))
 
         plt.close(fig)
 

@@ -14,7 +14,11 @@ class VGG11Encoder(nn.Module):
         super().__init__()
         self.use_bn = use_bn
 
-        self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
+        self.pool1 = nn.MaxPool2d(2,2)
+        self.pool2 = nn.MaxPool2d(2,2)
+        self.pool3 = nn.MaxPool2d(2,2)
+        self.pool4 = nn.MaxPool2d(2,2)
+        self.pool5 = nn.MaxPool2d(2,2)
 
         # Block 1
         self.block1 = self._conv_block(in_channels, 64)
@@ -59,27 +63,27 @@ class VGG11Encoder(nn.Module):
         # Block 1
         x = self.block1(x)
         features["block1"] = x
-        x = self.pool(x)
+        x = self.pool1(x)
 
         # Block 2
         x = self.block2(x)
         features["block2"] = x
-        x = self.pool(x)
+        x = self.pool2(x)
 
         # Block 3
         x = self.block3(x)
         features["block3"] = x
-        x = self.pool(x)
+        x = self.pool3(x)
 
         # Block 4
         x = self.block4(x)
         features["block4"] = x
-        x = self.pool(x)
+        x = self.pool4(x)
 
         # Block 5 (IMPORTANT FIX)
         x = self.block5(x)
         features["block5"] = x   # ✅ ADDED (for Q2.4 visualization)
-        x = self.pool(x)
+        x = self.pool5(x)
 
         # Final output: [B, 512, 7, 7]
 

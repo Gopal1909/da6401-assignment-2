@@ -31,7 +31,7 @@ class MultiTaskPerceptionModel(nn.Module):
                 print(f"{path} already exists")
 
         download_if_needed("1whZVNxes57RsI1rDKqlKUvPlx3TE0r-4", classifier_path)
-        download_if_needed("1C1cpBEeVeaSDfX191ux9oZgooffCCTyx", localizer_path)
+        download_if_needed("1l9jafKYSWIwJWZcrT4ksCyaA1QZSXr97", localizer_path) #https://drive.google.com/file/d/1l9jafKYSWIwJWZcrT4ksCyaA1QZSXr97/view?usp=drive_link
         download_if_needed("1P26RcLekzNN1ceOe4WwsAm-ZY8kDIduM", unet_path)
 
         # ------------------------
